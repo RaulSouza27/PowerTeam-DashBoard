@@ -1,0 +1,1 @@
+import{J as e}from"./index.737a966e.js";function u(t,n){return t!==void 0&&t()||n}function c(t,n){return t!==void 0?n.concat(t()):n}function f(t,n){const o=t.style;for(const r in n)o[r]=n[r]}function a(t){if(t==null)return;if(typeof t=="string")try{return document.querySelector(t)||void 0}catch{return}const n=e(t);if(n)return n.$el||n}export{c as a,f as c,a as g,u as h};
