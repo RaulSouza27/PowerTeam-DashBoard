@@ -1,0 +1,94 @@
+{
+    "content": [
+        {
+            "controller": "AuthController",
+            "createdAt": "2026-05-24T23:27:38.837263",
+            "durationMs": 615,
+            "endpoint": "/auth/login",
+            "error": null,
+            "httpMethod": "POST",
+            "httpStatus": 200,
+            "id": 5,
+            "machineIp": "0:0:0:0:0:0:0:1",
+            "methodJava": "login",
+            "result": "SUCCESS"
+        },
+        {
+            "controller": "VersionController",
+            "createdAt": "2026-05-24T23:26:41.196396",
+            "durationMs": 1,
+            "endpoint": "/api/version",
+            "error": null,
+            "httpMethod": "GET",
+            "httpStatus": 200,
+            "id": 4,
+            "machineIp": "0:0:0:0:0:0:0:1",
+            "methodJava": "getVersion",
+            "result": "SUCCESS"
+        },
+        {
+            "controller": "VersionController",
+            "createdAt": "2026-05-24T23:26:31.785095",
+            "durationMs": 1,
+            "endpoint": "/api/version",
+            "error": null,
+            "httpMethod": "GET",
+            "httpStatus": 200,
+            "id": 3,
+            "machineIp": "0:0:0:0:0:0:0:1",
+            "methodJava": "getVersion",
+            "result": "SUCCESS"
+        },
+        {
+            "controller": "VersionController",
+            "createdAt": "2026-05-24T23:26:30.76035",
+            "durationMs": 2,
+            "endpoint": "/api/version",
+            "error": null,
+            "httpMethod": "GET",
+            "httpStatus": 200,
+            "id": 2,
+            "machineIp": "0:0:0:0:0:0:0:1",
+            "methodJava": "getVersion",
+            "result": "SUCCESS"
+        },
+        {
+            "controller": "VersionController",
+            "createdAt": "2026-05-24T23:26:28.561593",
+            "durationMs": 50,
+            "endpoint": "/api/version",
+            "error": null,
+            "httpMethod": "GET",
+            "httpStatus": 200,
+            "id": 1,
+            "machineIp": "0:0:0:0:0:0:0:1",
+            "methodJava": "getVersion",
+            "result": "SUCCESS"
+        }
+    ],
+    "empty": false,
+    "first": true,
+    "last": true,
+    "number": 0,
+    "numberOfElements": 5,
+    "pageable": {
+        "offset": 0,
+        "pageNumber": 0,
+        "pageSize": 50,
+        "paged": true,
+        "sort": {
+            "empty": false,
+            "sorted": true,
+            "unsorted": false
+        },
+        "unpaged": false
+    },
+    "size": 50,
+    "sort": {
+        "empty": false,
+        "sorted": true,
+        "unsorted": false
+    },
+    "totalElements": 5,
+    "totalPages": 1
+}

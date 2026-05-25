@@ -1,102 +1,113 @@
 <template>
-  <q-layout view="lHh Lpr lFf">
-    <q-header elevated>
-      <q-toolbar>
-        <q-btn
-          flat
-          dense
-          round
-          icon="menu"
-          aria-label="Menu"
-          @click="toggleLeftDrawer"
-        />
+  <q-layout view="hHh Lpr fFf" style="background: var(--bg)">
+    <!-- HEADER -->
+    <header class="q-px-lg">
+      <div class="logo">
+        <div class="logo-icon">⬡</div>
+        <div>
+          <div class="logo-text">API Monitor</div>
+          <div class="logo-sub">LINHA DE PRODUÇÃO — v2.4.1</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="live-badge" :style="{ color: store.isOffline ? 'var(--danger)' : 'var(--accent2)' }">
+          <div class="live-dot" :style="{ background: store.isOffline ? 'var(--danger)' : 'var(--accent2)', boxShadow: store.isOffline ? '0 0 6px var(--danger)' : '0 0 6px var(--accent2)' }"></div>
+          {{ store.isOffline ? 'CONEXÃO AD VERSA (OFFLINE)' : 'AO VIVO' }}
+        </div>
+        <div style="text-align:right">
+          <div id="clock">{{ timeStr }}</div>
+          <div id="date-display">{{ dateStr }}</div>
+        </div>
+      </div>
+    </header>
 
-        <q-toolbar-title>
-          Quasar App
-        </q-toolbar-title>
-
-        <div>Quasar v{{ $q.version }}</div>
-      </q-toolbar>
-    </q-header>
-
-    <q-drawer
-      v-model="leftDrawerOpen"
-      show-if-above
-      bordered
-    >
-      <q-list>
-        <q-item-label
-          header
-        >
-          Essential Links
-        </q-item-label>
-
-        <EssentialLink
-          v-for="link in linksList"
-          :key="link.title"
-          v-bind="link"
-        />
-      </q-list>
-    </q-drawer>
-
+    <!-- MAIN BODY -->
     <q-page-container>
       <router-view />
     </q-page-container>
+
+    <!-- FOOTER -->
+    <footer>
+      <div class="footer-info">
+        API: <span>java-producao-api</span> &nbsp;|&nbsp;
+        Java: <span>1.8.0.51</span> &nbsp;|&nbsp;
+        DB: <span>PostgreSQL</span> &nbsp;|&nbsp;
+        Ambiente: <span class="text-red font-weight-bold">PRODUÇÃO</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="footer-info">próx. atualização</div>
+        <div class="refresh-bar-wrap">
+          <div class="refresh-bar" :key="store.refreshKey"></div>
+        </div>
+      </div>
+    </footer>
   </q-layout>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import EssentialLink from 'components/EssentialLink.vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useDashboardStore } from '../stores/dashboard'
 
-const linksList = [
-  {
-    title: 'Docs',
-    caption: 'quasar.dev',
-    icon: 'school',
-    link: 'https://quasar.dev'
-  },
-  {
-    title: 'Github',
-    caption: 'github.com/quasarframework',
-    icon: 'code',
-    link: 'https://github.com/quasarframework'
-  },
-  {
-    title: 'Discord Chat Channel',
-    caption: 'chat.quasar.dev',
-    icon: 'chat',
-    link: 'https://chat.quasar.dev'
-  },
-  {
-    title: 'Forum',
-    caption: 'forum.quasar.dev',
-    icon: 'record_voice_over',
-    link: 'https://forum.quasar.dev'
-  },
-  {
-    title: 'Twitter',
-    caption: '@quasarframework',
-    icon: 'rss_feed',
-    link: 'https://twitter.quasar.dev'
-  },
-  {
-    title: 'Facebook',
-    caption: '@QuasarFramework',
-    icon: 'public',
-    link: 'https://facebook.quasar.dev'
-  },
-  {
-    title: 'Quasar Awesome',
-    caption: 'Community Quasar projects',
-    icon: 'favorite',
-    link: 'https://awesome.quasar.dev'
-  }
-]
+const store = useDashboardStore()
 
-const leftDrawerOpen = ref(false)
+const timeStr = ref('--:--:--')
+const dateStr = ref('--/--/----')
 
-function toggleLeftDrawer () {
-  leftDrawerOpen.value = !leftDrawerOpen.value
+const updateClock = () => {
+  const now = new Date()
+  timeStr.value = now.toLocaleTimeString('pt-BR')
+  dateStr.value = now.toLocaleDateString('pt-BR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  }).toUpperCase()
 }
+
+let clockInterval = null
+
+onMounted(() => {
+  updateClock()
+  clockInterval = setInterval(updateClock, 1000)
+})
+
+onBeforeUnmount(() => {
+  if (clockInterval) clearInterval(clockInterval)
+})
 </script>
+
+<style scoped>
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  height: 56px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.5;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 28px;
+  border-top: 1px solid var(--border);
+  background: var(--bg2);
+}
+</style>

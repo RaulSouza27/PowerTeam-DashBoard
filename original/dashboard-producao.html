@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor API — Linha de Produção</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600;700;900&family=Barlow+Condensed:wght@400;700;900&display=swap');
+
+  :root {
+    --bg:         #0a0e13;
+    --bg2:        #0f1520;
+    --bg3:        #141c2b;
+    --border:     #1e2d45;
+    --accent:     #00d4ff;
+    --accent2:    #0af0a0;
+    --danger:     #ff3b5c;
+    --warn:       #ffb800;
+    --text:       #c8daf0;
+    --text-dim:   #4a6080;
+    --text-bright:#e8f4ff;
+    --mono:       'Share Tech Mono', monospace;
+    --sans:       'Barlow', sans-serif;
+    --cond:       'Barlow Condensed', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 56px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text {
+    font-family: var(--cond);
+    font-weight: 900;
+    font-size: 20px;
+    letter-spacing: 3px;
+    color: var(--text-bright);
+    text-transform: uppercase;
+  }
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 2px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent2);
+    letter-spacing: 1px;
+  }
+  .live-dot {
+    width: 7px; height: 7px;
+    background: var(--accent2);
+    border-radius: 50%;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  #clock {
+    font-family: var(--mono);
+    font-size: 22px;
+    color: var(--text-bright);
+    letter-spacing: 2px;
+  }
+  #date-display {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-align: right;
+  }
+
+  /* ── MAIN ── */
+  main {
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* ── KPI ROW ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  .kpi {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .kpi::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .kpi.blue::before  { background: var(--accent); }
+  .kpi.green::before { background: var(--accent2); }
+  .kpi.red::before   { background: var(--danger); }
+  .kpi.yellow::before{ background: var(--warn); }
+
+  .kpi-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-family: var(--cond);
+    font-weight: 900;
+    font-size: 42px;
+    line-height: 1;
+    color: var(--text-bright);
+    letter-spacing: -1px;
+  }
+  .kpi-value.blue   { color: var(--accent); }
+  .kpi-value.green  { color: var(--accent2); }
+  .kpi-value.red    { color: var(--danger); }
+  .kpi-value.yellow { color: var(--warn); }
+
+  .kpi-unit {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+  .kpi-delta {
+    position: absolute;
+    bottom: 14px; right: 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+  }
+  .kpi-delta.up   { color: var(--accent2); }
+  .kpi-delta.down { color: var(--danger); }
+
+  /* ── MIDDLE ROW ── */
+  .mid-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px;
+  }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+  .panel-title {
+    font-family: var(--cond);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-bright);
+  }
+  .panel-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.2);
+    padding: 2px 8px;
+    border-radius: 3px;
+  }
+  .panel-body {
+    padding: 16px 18px;
+  }
+
+  /* chart wrapper */
+  .chart-wrap {
+    position: relative;
+    height: 180px;
+  }
+
+  /* ── BOTTOM ROW ── */
+  .bot-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+  }
+
+  /* ── MAQUINAS TABLE ── */
+  .maq-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .maq-table th {
+    text-align: left;
+    color: var(--text-dim);
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .maq-table td {
+    padding: 9px 8px;
+    border-bottom: 1px solid rgba(30,45,69,0.5);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .maq-table tr:last-child td { border-bottom: none; }
+  .maq-table tr { transition: background 0.2s; }
+  .maq-table tr:hover td { background: rgba(0,212,255,0.04); }
+
+  .status-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .status-dot.ok      { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .status-dot.warn    { background: var(--warn);    box-shadow: 0 0 6px var(--warn); }
+  .status-dot.offline { background: var(--text-dim);}
+  .status-dot.error   { background: var(--danger);  box-shadow: 0 0 6px var(--danger); }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 9px;
+    letter-spacing: 1px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  .tag.ok      { background: rgba(10,240,160,0.1); color: var(--accent2); border: 1px solid rgba(10,240,160,0.3); }
+  .tag.error   { background: rgba(255,59,92,0.1);  color: var(--danger);  border: 1px solid rgba(255,59,92,0.3); }
+  .tag.warn    { background: rgba(255,184,0,0.1);  color: var(--warn);    border: 1px solid rgba(255,184,0,0.3); }
+  .tag.offline { background: rgba(74,96,128,0.1);  color: var(--text-dim);border: 1px solid rgba(74,96,128,0.3); }
+
+  /* ── FALHAS LOG ── */
+  .falhas-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+  .falhas-list::-webkit-scrollbar { width: 3px; }
+  .falhas-list::-webkit-scrollbar-track { background: transparent; }
+  .falhas-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .falha-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    background: rgba(255,59,92,0.05);
+    border: 1px solid rgba(255,59,92,0.15);
+    border-radius: 4px;
+    border-left: 3px solid var(--danger);
+    animation: fadeIn 0.4s ease;
+  }
+  .falha-item.warn {
+    background: rgba(255,184,0,0.05);
+    border-color: rgba(255,184,0,0.15);
+    border-left-color: var(--warn);
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+  .falha-icon { font-size: 13px; margin-top: 1px; flex-shrink: 0; }
+  .falha-body { flex: 1; min-width: 0; }
+  .falha-maq {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-bright);
+    font-weight: bold;
+  }
+  .falha-desc {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .falha-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  /* ── ENDPOINTS TABLE ── */
+  .ep-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .ep-table th {
+    text-align: left;
+    color: var(--text-dim);
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 6px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ep-table td {
+    padding: 8px 6px;
+    border-bottom: 1px solid rgba(30,45,69,0.5);
+    color: var(--text);
+  }
+  .ep-table tr:last-child td { border-bottom: none; }
+
+  .method {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  .method.GET  { background: rgba(0,212,255,0.1);  color: var(--accent);  border: 1px solid rgba(0,212,255,0.2); }
+  .method.POST { background: rgba(10,240,160,0.1); color: var(--accent2); border: 1px solid rgba(10,240,160,0.2); }
+
+  .bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bar-bg {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 28px;
+    border-top: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .footer-info {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+  .footer-info span { color: var(--accent); }
+
+  /* ── REFRESH BAR ── */
+  .refresh-bar-wrap {
+    width: 200px;
+    height: 2px;
+    background: var(--border);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+  .refresh-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 1px;
+    width: 100%;
+    transform-origin: left;
+    animation: shrink 30s linear infinite;
+  }
+  @keyframes shrink {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    <div>
+      <div class="logo-text">API Monitor</div>
+      <div class="logo-sub">LINHA DE PRODUÇÃO — v2.4.1</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      AO VIVO
+    </div>
+    <div style="text-align:right">
+      <div id="clock">--:--:--</div>
+      <div id="date-display">--/--/----</div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- KPIs -->
+  <div class="kpi-row">
+    <div class="kpi blue">
+      <div class="kpi-label">Requisições / hora</div>
+      <div class="kpi-value blue" id="kpi-req">1.847</div>
+      <div class="kpi-unit">últimos 60 min</div>
+      <div class="kpi-delta up" id="kpi-req-delta">▲ +12% vs ontem</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Taxa de sucesso</div>
+      <div class="kpi-value green" id="kpi-ok">98,4%</div>
+      <div class="kpi-unit">2xx / total</div>
+      <div class="kpi-delta up" id="kpi-ok-delta">▲ estável</div>
+    </div>
+    <div class="kpi yellow">
+      <div class="kpi-label">Latência média</div>
+      <div class="kpi-value yellow" id="kpi-lat">47ms</div>
+      <div class="kpi-unit">p50 último minuto</div>
+      <div class="kpi-delta up" id="kpi-lat-delta">▼ -3ms vs hora ant.</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">Máquinas ativas</div>
+      <div class="kpi-value" id="kpi-maq">12<span style="font-size:22px;color:var(--text-dim)">/14</span></div>
+      <div class="kpi-unit">online agora</div>
+      <div class="kpi-delta down" id="kpi-maq-delta">● 2 sem sinal</div>
+    </div>
+  </div>
+
+  <!-- Gráfico + Máquinas -->
+  <div class="mid-row">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Volume de Requisições — Últimas 12h</div>
+        <div class="panel-tag">AUTO-REFRESH 30s</div>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap">
+          <canvas id="chartVolume"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Latência p50 / p95</div>
+        <div class="panel-tag">ms</div>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap">
+          <canvas id="chartLatencia"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Máquinas + Falhas + Endpoints -->
+  <div class="bot-row">
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Status das Máquinas</div>
+        <div class="panel-tag" id="maq-count-tag">14 MÁQUINAS</div>
+      </div>
+      <div class="panel-body" style="padding:0">
+        <table class="maq-table">
+          <thead>
+            <tr>
+              <th>Máquina</th>
+              <th>Último ping</th>
+              <th>Req/h</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="maq-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Últimas Falhas</div>
+        <div class="panel-tag" id="falhas-count-tag">0 FALHAS</div>
+      </div>
+      <div class="panel-body">
+        <div class="falhas-list" id="falhas-list"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Endpoints Mais Usados</div>
+        <div class="panel-tag">ÚLTIMA HORA</div>
+      </div>
+      <div class="panel-body" style="padding:0">
+        <table class="ep-table">
+          <thead>
+            <tr>
+              <th>Endpoint</th>
+              <th>Req</th>
+              <th>Lat</th>
+              <th>Volume</th>
+            </tr>
+          </thead>
+          <tbody id="ep-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <div class="footer-info">
+    API: <span>java-producao-api</span> &nbsp;|&nbsp;
+    Java: <span>1.8.0.51</span> &nbsp;|&nbsp;
+    DB: <span>PostgreSQL</span> &nbsp;|&nbsp;
+    Ambiente: <span>PRODUÇÃO</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="footer-info">próx. atualização</div>
+    <div class="refresh-bar-wrap">
+      <div class="refresh-bar" id="refresh-bar"></div>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ── RELÓGIO ──────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('pt-BR');
+  document.getElementById('date-display').textContent =
+    now.toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'short', year:'numeric' }).toUpperCase();
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ── DADOS SIMULADOS ───────────────────────────────────
+const maquinas = [
+  { id:'CNC-01', linha:'Linha A', status:'ok',      ultimo:'há 1min',  req: 142 },
+  { id:'CNC-02', linha:'Linha A', status:'ok',      ultimo:'há 2min',  req: 128 },
+  { id:'CNC-03', linha:'Linha A', status:'warn',    ultimo:'há 8min',  req:  34 },
+  { id:'CNC-04', linha:'Linha B', status:'ok',      ultimo:'há 1min',  req: 201 },
+  { id:'CNC-05', linha:'Linha B', status:'ok',      ultimo:'há 3min',  req: 178 },
+  { id:'CNC-06', linha:'Linha B', status:'ok',      ultimo:'há 1min',  req: 155 },
+  { id:'CNC-07', linha:'Linha C', status:'error',   ultimo:'há 4min',  req:  12 },
+  { id:'CNC-08', linha:'Linha C', status:'ok',      ultimo:'há 2min',  req: 190 },
+  { id:'CNC-09', linha:'Linha C', status:'ok',      ultimo:'há 1min',  req: 167 },
+  { id:'CNC-10', linha:'Linha D', status:'ok',      ultimo:'há 2min',  req: 144 },
+  { id:'CNC-11', linha:'Linha D', status:'ok',      ultimo:'há 1min',  req: 198 },
+  { id:'CNC-12', linha:'Linha D', status:'ok',      ultimo:'há 3min',  req: 121 },
+  { id:'CNC-13', linha:'Linha E', status:'offline', ultimo:'há 47min', req:   0 },
+  { id:'CNC-14', linha:'Linha E', status:'offline', ultimo:'há 2h',    req:   0 },
+];
+
+const falhas = [
+  { maq:'CNC-07', tipo:'error', desc:'POST /maquina/registrar-peca → HTTP 500', time:'14:31:08', msg:'NullPointerException: codigo null' },
+  { maq:'CNC-03', tipo:'warn',  desc:'GET /maquina/ordem-producao/CNC-03 → HTTP 408', time:'14:28:44', msg:'Timeout após 5000ms' },
+  { maq:'CNC-07', tipo:'error', desc:'POST /qualidade/inspecao → HTTP 500', time:'14:25:19', msg:'DataIntegrityViolationException' },
+  { maq:'CNC-13', tipo:'error', desc:'Sem resposta — conexão recusada', time:'13:45:00', msg:'ConnectException: connection refused' },
+  { maq:'CNC-03', tipo:'warn',  desc:'GET /producao/status-linha/B → HTTP 503', time:'13:22:11', msg:'Service temporarily unavailable' },
+];
+
+const endpoints = [
+  { method:'POST', path:'/maquina/registrar-peca',       req:512, lat:'45ms', pct:100 },
+  { method:'GET',  path:'/maquina/ordem-producao/{id}',  req:489, lat:'12ms', pct:95  },
+  { method:'POST', path:'/qualidade/inspecao',           req:301, lat:'67ms', pct:59  },
+  { method:'GET',  path:'/producao/status-linha/{id}',   req:278, lat:'8ms',  pct:54  },
+  { method:'POST', path:'/maquina/reportar-falha',       req:156, lat:'38ms', pct:30  },
+  { method:'GET',  path:'/dashboard/taxa-sucesso',       req:120, lat:'5ms',  pct:23  },
+];
+
+// ── RENDERIZA MÁQUINAS ────────────────────────────────
+function renderMaquinas() {
+  const tbody = document.getElementById('maq-tbody');
+  const statusLabel = { ok:'OK', warn:'LENTO', error:'ERRO', offline:'OFFLINE' };
+  tbody.innerHTML = maquinas.map(m => `
+    <tr>
+      <td>
+        <span class="status-dot ${m.status}"></span>
+        <strong style="color:var(--text-bright)">${m.id}</strong>
+        <span style="color:var(--text-dim);font-size:10px;margin-left:4px">${m.linha}</span>
+      </td>
+      <td style="color:var(--text-dim)">${m.ultimo}</td>
+      <td style="color:var(--text-bright)">${m.req}</td>
+      <td><span class="tag ${m.status}">${statusLabel[m.status]}</span></td>
+    </tr>
+  `).join('');
+}
+
+// ── RENDERIZA FALHAS ──────────────────────────────────
+function renderFalhas() {
+  const list = document.getElementById('falhas-list');
+  const icon = { error:'✕', warn:'⚠' };
+  list.innerHTML = falhas.map(f => `
+    <div class="falha-item ${f.tipo}">
+      <div class="falha-icon">${icon[f.tipo]}</div>
+      <div class="falha-body">
+        <div class="falha-maq">${f.maq} <span style="color:var(--text-dim);font-weight:normal">${f.desc}</span></div>
+        <div class="falha-desc">${f.msg}</div>
+      </div>
+      <div class="falha-time">${f.time}</div>
+    </div>
+  `).join('');
+  document.getElementById('falhas-count-tag').textContent = falhas.length + ' FALHAS';
+}
+
+// ── RENDERIZA ENDPOINTS ───────────────────────────────
+function renderEndpoints() {
+  const tbody = document.getElementById('ep-tbody');
+  tbody.innerHTML = endpoints.map(e => `
+    <tr>
+      <td>
+        <span class="method ${e.method}">${e.method}</span>
+        <span style="margin-left:6px;color:var(--text);font-size:10px">${e.path}</span>
+      </td>
+      <td style="color:var(--text-bright)">${e.req}</td>
+      <td style="color:var(--warn)">${e.lat}</td>
+      <td>
+        <div class="bar-wrap">
+          <div class="bar-bg"><div class="bar-fill" style="width:${e.pct}%"></div></div>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ── GRÁFICO VOLUME ────────────────────────────────────
+const horasLabels = ['02h','03h','04h','05h','06h','07h','08h','09h','10h','11h','12h','agora'];
+const volumeData  = [120,98,110,145,312,498,612,734,821,780,810,847];
+const falhasData  = [2,1,0,1,4,8,5,12,9,7,11,14];
+
+const ctxVol = document.getElementById('chartVolume').getContext('2d');
+new Chart(ctxVol, {
+  type: 'bar',
+  data: {
+    labels: horasLabels,
+    datasets: [
+      {
+        label: 'Sucesso',
+        data: volumeData.map((v,i) => v - falhasData[i]),
+        backgroundColor: 'rgba(0,212,255,0.25)',
+        borderColor: 'rgba(0,212,255,0.7)',
+        borderWidth: 1,
+        borderRadius: 2,
+      },
+      {
+        label: 'Falhas',
+        data: falhasData,
+        backgroundColor: 'rgba(255,59,92,0.4)',
+        borderColor: 'rgba(255,59,92,0.8)',
+        borderWidth: 1,
+        borderRadius: 2,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color:'#4a6080', font:{ family:"'Share Tech Mono'", size:10 }, boxWidth:10 } }
+    },
+    scales: {
+      x: {
+        stacked: true,
+        grid: { color:'rgba(30,45,69,0.5)' },
+        ticks: { color:'#4a6080', font:{ family:"'Share Tech Mono'", size:10 } }
+      },
+      y: {
+        stacked: true,
+        grid: { color:'rgba(30,45,69,0.5)' },
+        ticks: { color:'#4a6080', font:{ family:"'Share Tech Mono'", size:10 } }
+      }
+    }
+  }
+});
+
+// ── GRÁFICO LATÊNCIA ──────────────────────────────────
+const latP50 = [22,19,21,25,38,44,48,51,47,50,46,47];
+const latP95 = [55,48,52,68,95,112,120,130,118,124,115,119];
+
+const ctxLat = document.getElementById('chartLatencia').getContext('2d');
+new Chart(ctxLat, {
+  type: 'line',
+  data: {
+    labels: horasLabels,
+    datasets: [
+      {
+        label: 'p50',
+        data: latP50,
+        borderColor: 'rgba(10,240,160,0.8)',
+        backgroundColor: 'rgba(10,240,160,0.05)',
+        borderWidth: 2,
+        pointRadius: 2,
+        tension: 0.4,
+        fill: true,
+      },
+      {
+        label: 'p95',
+        data: latP95,
+        borderColor: 'rgba(255,184,0,0.7)',
+        backgroundColor: 'rgba(255,184,0,0.04)',
+        borderWidth: 2,
+        pointRadius: 2,
+        tension: 0.4,
+        fill: true,
+        borderDash: [4,3],
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color:'#4a6080', font:{ family:"'Share Tech Mono'", size:10 }, boxWidth:10 } }
+    },
+    scales: {
+      x: {
+        grid: { color:'rgba(30,45,69,0.5)' },
+        ticks: { color:'#4a6080', font:{ family:"'Share Tech Mono'", size:10 } }
+      },
+      y: {
+        grid: { color:'rgba(30,45,69,0.5)' },
+        ticks: { color:'#4a6080', font:{ family:"'Share Tech Mono'", size:10 }, callback: v => v+'ms' }
+      }
+    }
+  }
+});
+
+// ── SIMULAÇÃO DE DADOS AO VIVO ────────────────────────
+function simulateLive() {
+  // Oscila KPI de requisições
+  const base = 1847;
+  const delta = Math.floor(Math.random() * 40) - 20;
+  document.getElementById('kpi-req').textContent = (base + delta).toLocaleString('pt-BR');
+
+  // Oscila latência
+  const lat = 44 + Math.floor(Math.random() * 8);
+  document.getElementById('kpi-lat').textContent = lat + 'ms';
+
+  // Adiciona falha aleatória ocasionalmente
+  if (Math.random() < 0.3) {
+    const maqIds = ['CNC-01','CNC-04','CNC-08'];
+    const erros  = [
+      'POST /maquina/registrar-peca → HTTP 500',
+      'GET /maquina/ordem-producao → HTTP 504',
+      'POST /qualidade/inspecao → HTTP 500',
+    ];
+    const msgs = [
+      'SQLException: deadlock detected',
+      'SocketTimeoutException: read timed out',
+      'IllegalArgumentException: valor inválido',
+    ];
+    const maq = maqIds[Math.floor(Math.random()*maqIds.length)];
+    const now  = new Date().toLocaleTimeString('pt-BR');
+    falhas.unshift({
+      maq, tipo:'error',
+      desc: erros[Math.floor(Math.random()*erros.length)],
+      time: now,
+      msg: msgs[Math.floor(Math.random()*msgs.length)]
+    });
+    if (falhas.length > 8) falhas.pop();
+    renderFalhas();
+  }
+}
+
+// ── INIT ──────────────────────────────────────────────
+renderMaquinas();
+renderFalhas();
+renderEndpoints();
+
+// Reinicia a barra de refresh e simula dados a cada 30s
+setInterval(() => {
+  simulateLive();
+  // reinicia animação da barra
+  const bar = document.getElementById('refresh-bar');
+  bar.style.animation = 'none';
+  bar.offsetHeight; // reflow
+  bar.style.animation = '';
+}, 30000);
+
+// Simulação mais frequente para aparência "ao vivo"
+setInterval(simulateLive, 8000);
+</script>
+</body>
+</html>
